@@ -3,7 +3,6 @@ import numpy as np
 import rasterio
 import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
-from scipy.ndimage import distance_transform_edt
 import warnings
 
 warnings.filterwarnings("ignore")
@@ -33,36 +32,41 @@ def ejecutar_sistema_experto():
                 meta = src.meta.copy()
             capas[nombre] = src.read(1).astype(np.float32)
 
+    # Máscara de Yucatán (Tierra firme)
     mascara = capas["dem"] > -500
 
-    print("2. Calculando distancias exactas...")
-    dist_cenotes = distance_transform_edt(capas["cenotes"] == 0) * 15.0
-    dist_frac = distance_transform_edt(capas["fracturas"] == 0) * 15.0
+    print("2. Leyendo distancias y convirtiendo de Grados a Metros...")
+    # Factor de conversión: 1 grado geográfico = ~111,320 metros
+    conversion_metros = 111320.0
+    
+    dist_cenotes = np.where(capas["cenotes"] < 0, 999999.0, capas["cenotes"] * conversion_metros)
+    dist_frac = np.where(capas["fracturas"] < 0, 999999.0, capas["fracturas"] * conversion_metros)
 
-    print("3. Fuzzificación: Aplicando REGLAS DISCRETAS CALIBRADAS PARA YUCATÁN...")
+    print("3. Fuzzificación: Asignando reglas discretas (0 a 3)...")
     v_cenotes = np.zeros_like(capas["dem"])
     v_frac = np.zeros_like(capas["dem"])
     v_dem = np.zeros_like(capas["dem"])
     v_precip = np.zeros_like(capas["dem"])
 
-    # Reglas Cenotes (Umbrales más estrictos)
-    v_cenotes[dist_cenotes <= 1000] = 3
-    v_cenotes[(dist_cenotes > 1000) & (dist_cenotes <= 2500)] = 2
-    v_cenotes[(dist_cenotes > 2500) & (dist_cenotes <= 5000)] = 1
+    # Reglas Cenotes en Metros (Riesgo Extremo a menos de 1.5km)
+    v_cenotes[dist_cenotes <= 1500] = 3
+    v_cenotes[(dist_cenotes > 1500) & (dist_cenotes <= 3500)] = 2
+    v_cenotes[(dist_cenotes > 3500) & (dist_cenotes <= 8000)] = 1
 
-    # Reglas Fracturas (Umbrales más estrictos)
-    v_frac[dist_frac <= 1000] = 3
-    v_frac[(dist_frac > 1000) & (dist_frac <= 2500)] = 2
-    v_frac[(dist_frac > 2500) & (dist_frac <= 5000)] = 1
+    # Reglas Fracturas en Metros
+    v_frac[dist_frac <= 1500] = 3
+    v_frac[(dist_frac > 1500) & (dist_frac <= 3500)] = 2
+    v_frac[(dist_frac > 3500) & (dist_frac <= 8000)] = 1
 
-    # Reglas Profundidad (DEM) - ¡Ajustado a la realidad de la península!
-    # Solo las zonas a nivel del mar (costa inmediata) son riesgo extremo
-    v_dem[capas["dem"] <= 2] = 3       
-    v_dem[(capas["dem"] > 2) & (capas["dem"] <= 8)] = 2 
-    v_dem[(capas["dem"] > 8) & (capas["dem"] <= 20)] = 1
+    # Reglas DEM (Elevación sobre nivel del mar en metros)
+    v_dem[capas["dem"] <= 5] = 3       
+    v_dem[(capas["dem"] > 5) & (capas["dem"] <= 15)] = 2 
+    v_dem[(capas["dem"] > 15) & (capas["dem"] <= 30)] = 1
 
+    # Reglas Suelo
     v_suelo = np.clip(capas["suelo"], 0, 3)
 
+    # Reglas Clima (Calculado matemáticamente por terciles históricos)
     precip_valid = capas["precip"][mascara & (capas["precip"] > 0)]
     if len(precip_valid) > 0:
         p33, p66 = np.percentile(precip_valid, 33), np.percentile(precip_valid, 66)
@@ -70,20 +74,18 @@ def ejecutar_sistema_experto():
         v_precip[(capas["precip"] > p33) & (capas["precip"] <= p66)] = 2
         v_precip[capas["precip"] > p66] = 3
 
-    print("4. Inferencia: Ejecutando Álgebra de Mapas...")
-    # Ponderación más balanceada para que ninguna capa devore a las demás
+    print("4. Inferencia (Álgebra de Mapas)...")
+    # Ponderación del terreno
     riesgo_base = (v_suelo * 0.25) + (v_dem * 0.25) + (v_precip * 0.25) + (v_frac * 0.25)
     
-    # REGLA OR: El cenote domina
+    # REGLA OR: El cenote dicta el riesgo máximo absoluto
     riesgo_total = np.maximum(riesgo_base, v_cenotes)
 
-    # Impacto humano suma riesgo moderado (+0.5 en escala de 3)
+    # REGLA IMPACTO HUMANO
     riesgo_total = np.where(capas["impacto"] == 3, riesgo_total + 0.5, riesgo_total)
 
-    print("5. Defuzzificación: Cortando en 4 Niveles...")
+    print("5. Defuzzificación...")
     categorias = np.full_like(riesgo_total, fill_value=-1, dtype=np.int16)
-    
-    # Cortes ajustados para mostrar variabilidad
     categorias[mascara & (riesgo_total < 1.2)] = 0         
     categorias[mascara & (riesgo_total >= 1.2) & (riesgo_total < 1.8)] = 1  
     categorias[mascara & (riesgo_total >= 1.8) & (riesgo_total < 2.5)] = 2  
@@ -100,13 +102,13 @@ def ejecutar_sistema_experto():
     
     plot_data = np.ma.masked_where(~mascara, categorias)
     ax.imshow(plot_data, cmap=cmap, vmin=0, vmax=3)
-    ax.set_title("Vulnerabilidad Kárstica (Opción A - Reglas Discretas Calibradas)", fontsize=16, fontweight='bold')
+    ax.set_title("Vulnerabilidad Kárstica (Sistema Experto - Unidades Corregidas)", fontsize=16, fontweight='bold')
     ax.axis('off')
     
     plt.savefig(ruta_imagen_final, dpi=300, bbox_inches='tight', facecolor='white')
     plt.close()
 
-    print(f"\n¡Éxito! Revisa la nueva imagen: {ruta_imagen_final}")
+    print(f"\n¡Éxito! Revisa la imagen final: {ruta_imagen_final}")
 
 if __name__ == "__main__":
     ejecutar_sistema_experto()
