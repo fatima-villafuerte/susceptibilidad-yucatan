@@ -1,0 +1,11 @@
+{
+  "name": "visor-vulnerabilidad-yucatan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Visor web de vulnerabilidad kárstica de Yucatán con asistente de interpretación",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "dev": "vercel dev"
+  }
+}

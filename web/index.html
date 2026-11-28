@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vulnerabilidad del acuífero kárstico · Yucatán</title>
+  <meta name="description" content="Visor de mapas de vulnerabilidad del acuífero kárstico de Yucatán con asistente de interpretación por municipio y zona.">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <span class="marca-punto"></span>
+      <div>
+        <h1>Acuífero kárstico de Yucatán</h1>
+        <p>Vulnerabilidad intrínseca a la contaminación</p>
+      </div>
+    </div>
+    <button id="btn-chat-movil" class="btn-icono solo-movil" aria-label="Abrir asistente">Asistente</button>
+  </header>
+
+  <main class="layout">
+    <!-- PANEL IZQUIERDO -->
+    <aside class="panel" id="panel">
+      <section class="bloque">
+        <h2>Modelo</h2>
+        <select id="sel-modelo" aria-label="Modelo"></select>
+        <p id="desc-modelo" class="nota"></p>
+        <h2>Periodo</h2>
+        <select id="sel-periodo" aria-label="Periodo"></select>
+        <label class="fila">Opacidad
+          <input type="range" id="rng-opacidad" min="0" max="100" value="80">
+        </label>
+        <div id="leyenda" class="leyenda"></div>
+      </section>
+
+      <section class="bloque">
+        <h2>Capas</h2>
+        <div id="lista-vectores" class="lista-capas"></div>
+        <label class="fila">Insumo de fondo
+          <select id="sel-insumo"><option value="">Ninguno</option></select>
+        </label>
+        <div id="leyenda-insumo" class="leyenda leyenda-insumo"></div>
+        <label class="fila chk"><input type="checkbox" id="chk-satelite"> Imagen satelital</label>
+      </section>
+
+      <section class="bloque">
+        <div class="titulo-fila">
+          <h2 id="sel-titulo">Estado de Yucatán</h2>
+          <button id="btn-estado" class="btn-texto" hidden>Ver estado</button>
+        </div>
+        <div class="acciones">
+          <button id="btn-zona" class="btn">Dibujar zona</button>
+          <button id="btn-preguntar" class="btn btn-primario">Interpretar con el asistente</button>
+        </div>
+        <div id="info" class="info"></div>
+      </section>
+
+      <footer class="creditos">
+        <a id="lnk-descarga" href="#" target="_blank" rel="noopener">Descargar GeoTIFF del mapa actual</a>
+        <span id="txt-generado"></span>
+      </footer>
+    </aside>
+
+    <!-- MAPA -->
+    <section class="mapa-wrap">
+      <div id="mapa"></div>
+      <div id="aviso-dibujo" class="aviso" hidden>
+        Haz clic para agregar vértices · doble clic para cerrar · Esc para cancelar
+      </div>
+      <div id="tooltip" class="tooltip" hidden></div>
+    </section>
+
+    <!-- ASISTENTE -->
+    <aside class="chat" id="chat">
+      <div class="chat-cab">
+        <div>
+          <h2>Asistente de interpretación</h2>
+          <p id="chat-contexto" class="chip">Contexto: Estado de Yucatán</p>
+        </div>
+        <button id="btn-cerrar-chat" class="btn-icono solo-movil" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="chat-mensajes" class="chat-mensajes" aria-live="polite">
+        <div class="msg msg-bot">
+          Hola. Selecciona un municipio en el mapa o dibuja una zona, y pregúntame qué
+          significan sus resultados: qué factores pesan más, cómo cambia entre años o
+          qué tan de acuerdo están los modelos.
+        </div>
+      </div>
+      <div id="chat-sugerencias" class="sugerencias"></div>
+      <form id="chat-form" class="chat-form">
+        <textarea id="chat-input" rows="2" maxlength="1500" placeholder="Escribe tu pregunta…" required></textarea>
+        <button class="btn btn-primario" type="submit">Enviar</button>
+      </form>
+      <p class="nota chat-nota">Las respuestas las genera un modelo de lenguaje a partir de las estadísticas del estudio; verifica las cifras en el panel.</p>
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/pmtiles@4/dist/pmtiles.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/zona.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
