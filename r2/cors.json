@@ -1,0 +1,13 @@
+[
+  {
+    "AllowedOrigins": [
+      "https://TU-PROYECTO.vercel.app",
+      "http://localhost:3000",
+      "http://127.0.0.1:5500"
+    ],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["range", "if-match", "if-none-match"],
+    "ExposeHeaders": ["etag", "content-range", "content-length", "content-encoding"],
+    "MaxAgeSeconds": 3600
+  }
+]
